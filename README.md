@@ -96,6 +96,12 @@ mvn clean package
 java -jar target/backend-0.0.1-SNAPSHOT.jar
 ```
 
+Run the tests (in-memory H2 database, so no PostgreSQL or `.env` needed):
+
+```bash
+mvn test
+```
+
 Or build the deployable container image locally:
 
 ```bash
@@ -199,6 +205,6 @@ Validation errors add a `fields` map keyed by field name:
 }
 ```
 
-Codes: `VALIDATION_ERROR` (400), `REQUEST_ERROR` (4xx — from `ResponseStatusException`), `NOT_FOUND` (404), `INTERNAL_ERROR` (500).
+Codes: `VALIDATION_ERROR` (400), `REQUEST_ERROR` (4xx — from `ResponseStatusException`), `UNAUTHORIZED` (401), `FORBIDDEN` (403), `NOT_FOUND` (404), `INTERNAL_ERROR` (500).
 
 Status codes follow the usual conventions: `400` for validation, `401` for missing/invalid auth, `403` for forbidden, `404` for missing resources, `500` for everything else.

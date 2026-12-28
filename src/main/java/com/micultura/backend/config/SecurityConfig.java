@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -15,6 +16,9 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
 @Configuration
 @EnableWebSecurity
@@ -50,11 +54,22 @@ public class SecurityConfig {
                 )
                 .exceptionHandling(eh -> eh
                         .authenticationEntryPoint((req, res, ex) ->
-                                res.sendError(HttpServletResponse.SC_UNAUTHORIZED, "No autenticado"))
+                                writeError(res, HttpServletResponse.SC_UNAUTHORIZED, "No autenticado", "UNAUTHORIZED"))
+                        .accessDeniedHandler((req, res, ex) ->
+                                writeError(res, HttpServletResponse.SC_FORBIDDEN, "Acceso denegado", "FORBIDDEN"))
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    /** Same JSON shape as GlobalExceptionHandler. Arguments must be plain literals. */
+    private static void writeError(HttpServletResponse res, int status, String message, String code)
+            throws IOException {
+        res.setStatus(status);
+        res.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        res.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        res.getWriter().write("{\"error\":\"" + message + "\",\"code\":\"" + code + "\"}");
     }
 
     @Bean

@@ -7,19 +7,22 @@ import com.micultura.backend.dto.CategoriaResponse;
 import com.micultura.backend.dto.EventoResponse;
 import com.micultura.backend.entity.Evento;
 import com.micultura.backend.repository.EventoRepository;
+import com.micultura.backend.spec.EventoSpecification;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.format.TextStyle;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
+import java.util.Objects;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -48,12 +51,11 @@ public class AISearchService {
         LocalDate today = LocalDate.now();
         LocalDate horizon = today.plusDays(LOOKAHEAD_DAYS);
 
-        List<Evento> candidates = eventoRepository.findAll().stream()
-                .filter(Evento::isActivo)
-                .filter(e -> !e.getFecha().isBefore(today))
-                .filter(e -> !e.getFecha().isAfter(horizon))
-                .sorted((a, b) -> a.getFecha().compareTo(b.getFecha()))
-                .toList();
+        List<Evento> candidates = eventoRepository.findAll(
+                Specification.where(EventoSpecification.activo())
+                        .and(EventoSpecification.fechaDesde(today))
+                        .and(EventoSpecification.fechaHasta(horizon)),
+                Sort.by("fecha"));
 
         if (candidates.isEmpty()) {
             return new AISearchResponse(
@@ -66,10 +68,14 @@ public class AISearchService {
         String json = geminiService.generateJson(prompt);
 
         ParsedResponse parsed = parse(json);
-        Set<Long> wantedIds = new HashSet<>(parsed.eventIds);
+        Map<Long, Evento> byId = candidates.stream()
+                .collect(Collectors.toMap(Evento::getId, Function.identity()));
 
-        List<EventoResponse> matched = candidates.stream()
-                .filter(e -> wantedIds.contains(e.getId()))
+        // Follow the model's order: it was asked to rank ids by relevance.
+        List<EventoResponse> matched = parsed.eventIds.stream()
+                .distinct()
+                .map(byId::get)
+                .filter(Objects::nonNull)
                 .limit(MAX_RESULTS)
                 .map(AISearchService::toResponse)
                 .toList();

@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Locale;
 import java.util.Map;
 
 @Service
@@ -28,13 +29,14 @@ public class AuthService {
 
     @Transactional
     public AuthResult register(RegisterRequest request) {
-        if (userRepository.existsByEmail(request.getEmail())) {
+        String email = normalizeEmail(request.getEmail());
+        if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe una cuenta con este email");
         }
 
         User user = User.builder()
                 .nombre(request.getNombre())
-                .email(request.getEmail())
+                .email(email)
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
                 .rol(Role.USER)
                 .build();
@@ -45,7 +47,10 @@ public class AuthService {
 
     @Transactional
     public AuthResult login(LoginRequest request) {
+        // Exact match first: accounts created before emails were normalized
+        // may still be stored with uppercase letters.
         User user = userRepository.findByEmail(request.getEmail())
+                .or(() -> userRepository.findByEmail(normalizeEmail(request.getEmail())))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Credenciales inválidas"));
 
         if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
@@ -79,6 +84,10 @@ public class AuthService {
 
     public void logout(String rawRefreshToken) {
         refreshTokenService.revoke(rawRefreshToken);
+    }
+
+    private static String normalizeEmail(String email) {
+        return email.trim().toLowerCase(Locale.ROOT);
     }
 
     private AuthResult issueTokens(User user, boolean rememberMe) {

@@ -57,7 +57,8 @@ public class EventoController {
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "fecha,asc") String sort
     ) {
-        size = Math.min(size, 100);                // cap page size
+        page = Math.max(page, 0);
+        size = Math.min(Math.max(size, 1), 100);   // PageRequest rejects page < 0 and size < 1
         Pageable pageable = buildPageable(page, size, sort);
 
         return ResponseEntity.ok(eventoService.findAll(

@@ -11,6 +11,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Locale;
+
 @Service
 @RequiredArgsConstructor
 public class UserService {
@@ -32,8 +34,8 @@ public class UserService {
 
         if (req.email() != null && !req.email().isBlank()
                 && !req.email().equalsIgnoreCase(user.getEmail())) {
-            String newEmail = req.email().trim().toLowerCase();
-            if (userRepository.existsByEmail(newEmail)) {
+            String newEmail = req.email().trim().toLowerCase(Locale.ROOT);
+            if (userRepository.existsByEmailIgnoreCase(newEmail)) {
                 throw new ResponseStatusException(
                         HttpStatus.CONFLICT, "Ya existe una cuenta con este email");
             }

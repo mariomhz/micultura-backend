@@ -9,10 +9,12 @@ import lombok.Data;
 public class RegisterRequest {
 
     @NotBlank(message = "El nombre es obligatorio")
+    @Size(max = 120, message = "El nombre no puede superar los 120 caracteres")
     private String nombre;
 
     @NotBlank(message = "El email es obligatorio")
     @Email(message = "El email no es válido")
+    @Size(max = 255, message = "El email es demasiado largo")
     private String email;
 
     @NotBlank(message = "La contraseña es obligatoria")
