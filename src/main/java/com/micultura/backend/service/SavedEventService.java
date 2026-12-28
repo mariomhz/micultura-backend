@@ -1,6 +1,5 @@
 package com.micultura.backend.service;
 
-import com.micultura.backend.dto.CategoriaResponse;
 import com.micultura.backend.dto.EventoResponse;
 import com.micultura.backend.entity.Evento;
 import com.micultura.backend.entity.SavedEvent;
@@ -30,7 +29,7 @@ public class SavedEventService {
         return savedEventRepository.findByUserOrderBySavedAtDesc(user).stream()
                 .map(SavedEvent::getEvento)
                 .filter(Evento::isActivo)
-                .map(SavedEventService::toResponse)
+                .map(EventoResponse::from)
                 .toList();
     }
 
@@ -69,28 +68,5 @@ public class SavedEventService {
     private User userOrThrow(String email) {
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Usuario no encontrado"));
-    }
-
-    private static EventoResponse toResponse(Evento e) {
-        return new EventoResponse(
-                e.getId(),
-                e.getTitulo(),
-                e.getDescripcion(),
-                e.getFecha().toString(),
-                e.getHora() != null ? e.getHora().toString() : null,
-                e.getUbicacion(),
-                e.getLatitud(),
-                e.getLongitud(),
-                e.getCategoria() != null
-                        ? new CategoriaResponse(
-                                e.getCategoria().getId(),
-                                e.getCategoria().getNombre(),
-                                e.getCategoria().getDescripcion(),
-                                e.getCategoria().getIcono())
-                        : null,
-                e.getImagenUrl(),
-                e.getPrecio(),
-                e.getEnlaceCompra()
-        );
     }
 }

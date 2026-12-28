@@ -1,6 +1,9 @@
 package com.micultura.backend.spec;
 
 import com.micultura.backend.entity.Evento;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Root;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.math.BigDecimal;
@@ -22,7 +25,12 @@ public final class EventoSpecification {
 
     public static Specification<Evento> noFinalizado() {
         return (root, query, cb) ->
-                cb.greaterThanOrEqualTo(root.get("fecha"), LocalDate.now());
+                cb.greaterThanOrEqualTo(ultimoDia(root, cb), LocalDate.now());
+    }
+
+    /** Exhibitions and runs count until their last day, not their first. */
+    private static Expression<LocalDate> ultimoDia(Root<Evento> root, CriteriaBuilder cb) {
+        return cb.coalesce(root.<LocalDate>get("fechaFin"), root.<LocalDate>get("fecha"));
     }
 
     /** Filter by exact category id. */
@@ -44,11 +52,11 @@ public final class EventoSpecification {
         };
     }
 
-    /** Events on or after {@code from}. */
+    /** Events still running on or after {@code from}. */
     public static Specification<Evento> fechaDesde(LocalDate from) {
         if (from == null) return null;
         return (root, query, cb) ->
-                cb.greaterThanOrEqualTo(root.get("fecha"), from);
+                cb.greaterThanOrEqualTo(ultimoDia(root, cb), from);
     }
 
     /** Events on or before {@code to}. */

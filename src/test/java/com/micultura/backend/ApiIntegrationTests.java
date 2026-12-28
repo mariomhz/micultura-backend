@@ -2,9 +2,13 @@ package com.micultura.backend;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.micultura.backend.entity.Evento;
+import com.micultura.backend.repository.CategoriaRepository;
+import com.micultura.backend.repository.EventoRepository;
 import com.micultura.backend.security.JwtService;
 import com.micultura.backend.service.GeminiService;
 import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -36,6 +40,26 @@ class ApiIntegrationTests {
     @Autowired ObjectMapper json;
     @Autowired JwtService jwtService;
     @MockBean GeminiService geminiService;
+    @Autowired EventoRepository eventos;
+    @Autowired CategoriaRepository categorias;
+
+    @BeforeEach
+    void createEvents() {
+        for (int i = 1; i <= 5; i++) {
+            save("Evento " + i, i, null);
+        }
+        save("Festival de Jazz", 6, null);
+    }
+
+    private Evento save(String titulo, int startsInDays, Integer endsInDays) {
+        LocalDate today = LocalDate.now();
+        return eventos.saveAndFlush(Evento.builder()
+                .titulo(titulo).descripcion("d").ubicacion("u")
+                .fecha(today.plusDays(startsInDays))
+                .fechaFin(endsInDays == null ? null : today.plusDays(endsInDays))
+                .categoria(categorias.findByNombre("Música").orElseThrow())
+                .build());
+    }
 
     private String bearer(String email, String rol) {
         return "Bearer " + jwtService.generateToken(email, Map.of("rol", rol));
@@ -69,10 +93,28 @@ class ApiIntegrationTests {
     }
 
     @Test
-    void listsSeededEventsWithFilters() throws Exception {
+    void listsEventsWithFilters() throws Exception {
         mvc.perform(get("/api/events").param("search", "JAZZ").param("sort", "precio,desc"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].categoria.nombre").exists());
+    }
+
+    @Test
+    void runningExhibitionsAreListedUntilTheirLastDay() throws Exception {
+        save("Expo abierta", -10, 0);
+        save("Expo terminada", -10, -1);
+        mvc.perform(get("/api/events").param("search", "Expo"))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].titulo").value("Expo abierta"))
+                .andExpect(jsonPath("$.content[0].fechaFin").value(LocalDate.now().toString()));
+    }
+
+    @Test
+    void unknownPriceIsNullAndNeverCountsAsFree() throws Exception {
+        mvc.perform(get("/api/events").param("search", "Jazz"))
+                .andExpect(jsonPath("$.content[0].precio").isEmpty());
+        mvc.perform(get("/api/events").param("search", "Jazz").param("precioMax", "0"))
+                .andExpect(jsonPath("$.totalElements").value(0));
     }
 
     // ── Error handling ──────────────────────────────────────────────────

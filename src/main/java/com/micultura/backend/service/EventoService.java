@@ -45,7 +45,7 @@ public class EventoService {
                 .and(EventoSpecification.precioMax(precioMax));
 
         Page<EventoResponse> page = eventoRepository.findAll(spec, pageable)
-                .map(this::toResponse);
+                .map(EventoResponse::from);
 
         return PagedResponse.of(page);
     }
@@ -54,7 +54,7 @@ public class EventoService {
         Evento evento = eventoRepository.findById(id)
                 .filter(Evento::isActivo)
                 .orElseThrow(() -> new ResourceNotFoundException("Evento no encontrado: " + id));
-        return toResponse(evento);
+        return EventoResponse.from(evento);
     }
 
     public EventoResponse create(EventoRequest req) {
@@ -72,7 +72,7 @@ public class EventoService {
                 .precio(req.precio())
                 .enlaceCompra(req.enlaceCompra())
                 .build();
-        return toResponse(eventoRepository.save(evento));
+        return EventoResponse.from(eventoRepository.save(evento));
     }
 
     public EventoResponse update(Long id, EventoRequest req) {
@@ -92,7 +92,7 @@ public class EventoService {
         evento.setPrecio(req.precio());
         evento.setEnlaceCompra(req.enlaceCompra());
 
-        return toResponse(eventoRepository.save(evento));
+        return EventoResponse.from(eventoRepository.save(evento));
     }
 
     public void delete(Long id) {
@@ -105,22 +105,5 @@ public class EventoService {
     private Categoria categoriaOrThrow(Long id) {
         return categoriaRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Categoría no encontrada: " + id));
-    }
-
-    private EventoResponse toResponse(Evento e) {
-        return new EventoResponse(
-                e.getId(),
-                e.getTitulo(),
-                e.getDescripcion(),
-                e.getFecha().toString(),
-                e.getHora() != null ? e.getHora().toString() : null,
-                e.getUbicacion(),
-                e.getLatitud(),
-                e.getLongitud(),
-                CategoriaService.toResponse(e.getCategoria()),
-                e.getImagenUrl(),
-                e.getPrecio(),
-                e.getEnlaceCompra()
-        );
     }
 }

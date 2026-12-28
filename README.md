@@ -19,11 +19,12 @@ REST API for **MiCultura**, a platform that lists cultural events across Tenerif
 ```
 src/main/java/com/micultura/backend/
 ├── BackendApplication.java       # Spring Boot entry point
-├── config/                       # Security, CORS, optional data seeding
+├── config/                       # Security, CORS, startup data
 ├── controller/                   # REST controllers under /api
 ├── dto/                          # Request/response payloads
 ├── entity/                       # JPA entities
 ├── exception/                    # Global handler + ResourceNotFoundException
+├── importer/                     # Daily import of real events from official sources
 ├── repository/                   # Spring Data repositories
 ├── security/                     # JWT service + auth filter
 ├── service/                      # Business logic
@@ -77,7 +78,7 @@ In production, set the same variables through your platform's environment config
 | `app.cors.allowed-origins`                 | `APP_CORS_ALLOWED_ORIGINS`       | `http://localhost:3000`          | Comma-separated, supports `https://*.example.com` patterns |
 | `app.security.cookie-secure`               | `APP_SECURITY_COOKIE_SECURE`     | `false`                          | Must be `true` over HTTPS |
 | `app.security.cookie-same-site`            | `APP_SECURITY_COOKIE_SAME_SITE`  | `Lax`                            | `None` for cross-site frontends |
-| `app.seed.enabled`                         | `APP_SEED_ENABLED`               | `true`                           | Adds sample events when no upcoming ones remain; never deletes. Set to `false` in prod to manage events yourself |
+| `app.import.enabled`                       | `APP_IMPORT_ENABLED`             | `true`                           | Imports events from the official sources about once a day |
 
 ---
 
@@ -87,7 +88,7 @@ In production, set the same variables through your platform's environment config
 mvn spring-boot:run
 ```
 
-Server listens on `http://localhost:8080`. With `app.seed.enabled=true` on first boot, `DataSeeder` inserts six categories and ~25 Tenerife events.
+Server listens on `http://localhost:8080`. On start, `CatalogInitializer` creates the categories, and a few seconds later the importer loads the real events (about two minutes the first time).
 
 Build a jar:
 
@@ -124,11 +125,25 @@ The repo includes `render.yaml` (Blueprint) and `Dockerfile`, so the whole stack
 3. Render reads `render.yaml`, creates the Postgres database, wires its connection string into the web service, and generates a fresh `APP_JWT_SECRET`.
 4. Edit `APP_CORS_ALLOWED_ORIGINS` to your real Vercel URL (the blueprint ships a placeholder).
 5. Copy the auto-generated `APP_JWT_SECRET` from Render → set it as `JWT_SECRET` in Vercel so the frontend middleware can verify tokens.
-6. First deploy will run `DataSeeder` (because `APP_SEED_ENABLED=true`). After a successful boot, switch `APP_DB_DDL_AUTO=validate`. Leave seeding on to top up sample events when they run out (it never deletes anything), or set `APP_SEED_ENABLED=false` to manage events yourself.
+6. The first start creates the schema and imports the events. After a successful boot you can switch `APP_DB_DDL_AUTO=validate`; `schema.sql` applies the small migrations either way.
 
 Free-tier caveats:
 - The web service sleeps after ~15 minutes of inactivity (cold start ~30 s on next request).
 - The managed Postgres free instance expires after 90 days unless upgraded.
+
+---
+
+## Where events come from
+
+| Source | Class | Notes |
+|---|---|---|
+| Auditorio de Tenerife | `AuditorioSource` | Reads its public programme pages |
+| TEA Tenerife Espacio de las Artes | `TeaSource` | Reads its public activity pages |
+| Cabildo de Tenerife sports agenda | `CabildoSportsSource` | Open data, CC BY; school leagues are left out |
+
+`ImportScheduler` refreshes each source when its data is over 20 hours old. Known events are updated, new ones added, and upcoming ones the source stops listing are hidden. If a source is down or most of its events vanish at once, the stored events are kept and a warning is logged. The two venues have no feed, so a redesign of their sites means updating the selectors in that class.
+
+Descriptions are short quotes that link to the official page (`enlaceInfo`), and pictures are stock photos because the venues' own are copyrighted. `precio` is `null` when the source does not publish a price. Edits an admin makes to an imported event are overwritten by the next import; deletions are kept.
 
 ---
 

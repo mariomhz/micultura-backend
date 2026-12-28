@@ -3,7 +3,6 @@ package com.micultura.backend.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.micultura.backend.dto.AISearchResponse;
-import com.micultura.backend.dto.CategoriaResponse;
 import com.micultura.backend.dto.EventoResponse;
 import com.micultura.backend.entity.Evento;
 import com.micultura.backend.repository.EventoRepository;
@@ -77,7 +76,7 @@ public class AISearchService {
                 .map(byId::get)
                 .filter(Objects::nonNull)
                 .limit(MAX_RESULTS)
-                .map(AISearchService::toResponse)
+                .map(EventoResponse::from)
                 .toList();
 
         return new AISearchResponse(parsed.reasoning, matched);
@@ -100,6 +99,8 @@ public class AISearchService {
               .append(" | título: ").append(e.getTitulo())
               .append(" | fecha: ").append(e.getFecha())
               .append(" (").append(e.getFecha().getDayOfWeek().getDisplayName(TextStyle.FULL, ES_LOCALE)).append(")")
+              .append(e.getFechaFin() != null ? " hasta " + e.getFechaFin() : "")
+              .append(Boolean.TRUE.equals(e.getAgotado()) ? " | AGOTADO" : "")
               .append(" | categoría: ").append(e.getCategoria() != null ? e.getCategoria().getNombre() : "?")
               .append(" | ubicación: ").append(e.getUbicacion())
               .append(" | precio: ").append(formatPrice(e.getPrecio()))
@@ -116,7 +117,8 @@ public class AISearchService {
     }
 
     private static String formatPrice(java.math.BigDecimal precio) {
-        if (precio == null || precio.signum() == 0) return "GRATIS";
+        if (precio == null) return "consultar";
+        if (precio.signum() == 0) return "GRATIS";
         return precio + "€";
     }
 
@@ -144,27 +146,4 @@ public class AISearchService {
     }
 
     private record ParsedResponse(List<Long> eventIds, String reasoning) {}
-
-    private static EventoResponse toResponse(Evento e) {
-        return new EventoResponse(
-                e.getId(),
-                e.getTitulo(),
-                e.getDescripcion(),
-                e.getFecha().toString(),
-                e.getHora() != null ? e.getHora().toString() : null,
-                e.getUbicacion(),
-                e.getLatitud(),
-                e.getLongitud(),
-                e.getCategoria() != null
-                        ? new CategoriaResponse(
-                                e.getCategoria().getId(),
-                                e.getCategoria().getNombre(),
-                                e.getCategoria().getDescripcion(),
-                                e.getCategoria().getIcono())
-                        : null,
-                e.getImagenUrl(),
-                e.getPrecio(),
-                e.getEnlaceCompra()
-        );
-    }
 }

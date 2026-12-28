@@ -8,9 +8,13 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -34,6 +38,15 @@ public interface EventoRepository
     @EntityGraph(attributePaths = "categoria")
     Optional<Evento> findById(Long id);
 
-    /** How many events have not happened yet, used to decide whether to reseed. */
-    long countByFechaGreaterThanEqual(LocalDate fecha);
+    List<Evento> findByFuente(String fuente);
+
+    @Query("select max(e.importadoEn) from Evento e where e.fuente = :fuente")
+    Optional<Instant> findLastImport(String fuente);
+
+    /** Hides the invented events that early versions seeded. */
+    @Modifying
+    @Transactional
+    @Query("update Evento e set e.activo = false "
+            + "where e.fuente is null and e.activo = true and e.titulo in :titulos")
+    int hideSampleEvents(Collection<String> titulos);
 }

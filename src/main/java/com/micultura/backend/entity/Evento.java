@@ -4,12 +4,14 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 
 @Entity
-@Table(name = "eventos")
+@Table(name = "eventos", uniqueConstraints = @UniqueConstraint(
+        name = "uk_eventos_fuente", columnNames = {"fuente", "fuente_id"}))
 @Data
 @Builder
 @NoArgsConstructor
@@ -29,6 +31,9 @@ public class Evento {
     @Column(nullable = false)
     private LocalDate fecha;
 
+    /** Last day for exhibitions and runs; null when the event is a single day. */
+    private LocalDate fechaFin;
+
     private LocalTime hora;
 
     @Column(nullable = false, length = 255)
@@ -44,12 +49,31 @@ public class Evento {
     @Column(length = 500)
     private String imagenUrl;
 
-    @Column(nullable = false, precision = 8, scale = 2)
-    @Builder.Default
-    private BigDecimal precio = BigDecimal.ZERO;
+    /** Zero means free; null means the organiser does not publish the price. */
+    @Column(precision = 8, scale = 2)
+    private BigDecimal precio;
+
+    private Boolean agotado;
 
     @Column(length = 500)
     private String enlaceCompra;
+
+    /** Official source name; null for events created by an admin. */
+    @Column(length = 60)
+    private String fuente;
+
+    /** Stable identifier within the source, used to update instead of duplicate. */
+    @Column(length = 300)
+    private String fuenteId;
+
+    /** Official page of the event. */
+    @Column(length = 500)
+    private String enlaceInfo;
+
+    private Instant importadoEn;
+
+    /** Hidden by the importer (not by an admin), so it may be shown again. */
+    private Boolean importRetirado;
 
     /** Soft-delete flag: false = logically deleted */
     @Column(nullable = false)
