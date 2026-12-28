@@ -63,8 +63,8 @@ services:
       - key: APP_JPA_SHOW_SQL
         value: "false"
 
-      # Seed runs once (it no-ops if events already exist). Switch to false
-      # after the first successful deploy.
+      # Adds sample events when no upcoming ones remain; never deletes. Set to false
+      # to manage the catalogue yourself.
       - key: APP_SEED_ENABLED
         value: "true"
 

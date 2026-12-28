@@ -77,7 +77,7 @@ In production, set the same variables through your platform's environment config
 | `app.cors.allowed-origins`                 | `APP_CORS_ALLOWED_ORIGINS`       | `http://localhost:3000`          | Comma-separated, supports `https://*.example.com` patterns |
 | `app.security.cookie-secure`               | `APP_SECURITY_COOKIE_SECURE`     | `false`                          | Must be `true` over HTTPS |
 | `app.security.cookie-same-site`            | `APP_SECURITY_COOKIE_SAME_SITE`  | `Lax`                            | `None` for cross-site frontends |
-| `app.seed.enabled`                         | `APP_SEED_ENABLED`               | `true`                           | Set to `false` in prod once the DB is populated |
+| `app.seed.enabled`                         | `APP_SEED_ENABLED`               | `true`                           | Adds sample events when no upcoming ones remain; never deletes. Set to `false` in prod to manage events yourself |
 
 ---
 
@@ -124,7 +124,7 @@ The repo includes `render.yaml` (Blueprint) and `Dockerfile`, so the whole stack
 3. Render reads `render.yaml`, creates the Postgres database, wires its connection string into the web service, and generates a fresh `APP_JWT_SECRET`.
 4. Edit `APP_CORS_ALLOWED_ORIGINS` to your real Vercel URL (the blueprint ships a placeholder).
 5. Copy the auto-generated `APP_JWT_SECRET` from Render → set it as `JWT_SECRET` in Vercel so the frontend middleware can verify tokens.
-6. First deploy will run `DataSeeder` (because `APP_SEED_ENABLED=true`). After a successful boot, switch `APP_SEED_ENABLED=false` and `APP_DB_DDL_AUTO=validate`.
+6. First deploy will run `DataSeeder` (because `APP_SEED_ENABLED=true`). After a successful boot, switch `APP_DB_DDL_AUTO=validate`. Leave seeding on to top up sample events when they run out (it never deletes anything), or set `APP_SEED_ENABLED=false` to manage events yourself.
 
 Free-tier caveats:
 - The web service sleeps after ~15 minutes of inactivity (cold start ~30 s on next request).

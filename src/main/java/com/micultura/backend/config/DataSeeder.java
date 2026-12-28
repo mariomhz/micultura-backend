@@ -4,7 +4,6 @@ import com.micultura.backend.entity.Categoria;
 import com.micultura.backend.entity.Evento;
 import com.micultura.backend.repository.CategoriaRepository;
 import com.micultura.backend.repository.EventoRepository;
-import com.micultura.backend.repository.SavedEventRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
@@ -27,7 +26,6 @@ public class DataSeeder implements CommandLineRunner {
 
     private final CategoriaRepository  categoriaRepository;
     private final EventoRepository     eventoRepository;
-    private final SavedEventRepository savedEventRepository;
 
     private static final String IMG_MUSICA      = "https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=800&q=80";
     private static final String IMG_TEATRO      = "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=800&q=80";
@@ -73,9 +71,8 @@ public class DataSeeder implements CommandLineRunner {
 
 
     private void seedEventos() {
-        // Reseeding wipes events, and saved events go with them. Only do that
-        // when the catalogue has actually run out, so a restart on free hosting
-        // does not clear what people have saved.
+        // Only top up the catalogue once it has run out. Existing rows are never
+        // deleted: users' saved events and admin-created events point at them.
         long upcoming = eventoRepository.countByFechaGreaterThanEqual(LocalDate.now());
         if (upcoming > 0) {
             log.info("{} upcoming events already present, skipping seed.", upcoming);
@@ -1056,9 +1053,11 @@ public class DataSeeder implements CommandLineRunner {
                 .build()
         );
 
-        savedEventRepository.deleteAllInBatch();
-        eventoRepository.deleteAllInBatch();
-        eventoRepository.saveAll(eventos);
-        log.info("Seeded {} events.", eventos.size());
+        // Some entries have fixed dates; skip the ones that are already over.
+        List<Evento> nuevos = eventos.stream()
+            .filter(e -> !e.getFecha().isBefore(base))
+            .toList();
+        eventoRepository.saveAll(nuevos);
+        log.info("Seeded {} events.", nuevos.size());
     }
 }
