@@ -72,6 +72,13 @@ class EventImportServiceTests {
     }
 
     @Test
+    void skipsShowsAnotherSourceAlreadyLists() {
+        store("a");
+        service.store("Otra", new EventSource.Result(List.of(event("x", "TA"), event("y", "Distinto")), Set.of("x", "y")));
+        assertThat(eventos.findByFuente("Otra")).extracting(Evento::getFuenteId).containsExactly("y");
+    }
+
+    @Test
     void keepsEverythingWhenTheSourceLooksBroken() {
         store("a", "b", "c");
         store();

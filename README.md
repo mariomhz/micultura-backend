@@ -1,6 +1,6 @@
-# MiCultura Backend
+# Alisio Backend
 
-REST API for **MiCultura**, a platform that lists cultural events across Tenerife. Consumed by the [frontend repo](https://github.com/SomosDeWeb/pi-25-26-frontend-opal).
+REST API for **Alisio** (formerly MiCultura), a guide to what is on in Tenerife. Consumed by the [frontend repo](https://github.com/SomosDeWeb/pi-25-26-frontend-opal).
 
 ---
 
@@ -88,7 +88,7 @@ In production, set the same variables through your platform's environment config
 mvn spring-boot:run
 ```
 
-Server listens on `http://localhost:8080`. On start, `CatalogInitializer` creates the categories, and a few seconds later the importer loads the real events (about two minutes the first time).
+Server listens on `http://localhost:8080`. On start, `CatalogInitializer` creates the categories, and a few seconds later the importer loads the real events (a few minutes the first time).
 
 Build a jar:
 
@@ -139,9 +139,13 @@ Free-tier caveats:
 |---|---|---|
 | Auditorio de Tenerife | `AuditorioSource` | Reads its public programme pages |
 | TEA Tenerife Espacio de las Artes | `TeaSource` | Reads its public activity pages |
+| Teatro Leal, La Laguna | `TeatroLealSource` | Reads its calendar data and show pages; the only source with ticket prices |
+| Carnaval de Santa Cruz | `CarnavalSource` | Event data embedded in the official programme |
+| Ayuntamiento de Arona | `AronaSource` | Public feed; only culture, festivities, sport and tourism. Its times are local although marked UTC |
+| Ayuntamiento de La Orotava | `OrotavaSource` | Reads its public events pages |
 | Cabildo de Tenerife sports agenda | `CabildoSportsSource` | Open data, CC BY; school leagues are left out |
 
-`ImportScheduler` refreshes each source when its data is over 20 hours old. Known events are updated, new ones added, and upcoming ones the source stops listing are hidden. If a source is down or most of its events vanish at once, the stored events are kept and a warning is logged. The two venues have no feed, so a redesign of their sites means updating the selectors in that class.
+`ImportScheduler` refreshes each source when its data is over 20 hours old. Known events are updated, new ones added, and upcoming ones the source stops listing are hidden. If a source is down or most of its events vanish at once, the stored events are kept and a warning is logged. A show that another source already lists on the same day is skipped. Most sources have no feed, so a redesign of a site means updating the selectors in its class.
 
 Descriptions are short quotes that link to the official page (`enlaceInfo`), and pictures are stock photos because the venues' own are copyrighted. `precio` is `null` when the source does not publish a price. Edits an admin makes to an imported event are overwritten by the next import; deletions are kept.
 

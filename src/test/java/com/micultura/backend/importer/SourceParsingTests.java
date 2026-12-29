@@ -116,4 +116,91 @@ class SourceParsingTests {
         assertThatThrownBy(() -> CabildoSportsSource.parse(new ObjectMapper().readTree("{\"error\":\"x\"}"), TODAY))
                 .isInstanceOf(IllegalStateException.class);
     }
+
+    private static Document leal(String price, String endRow) {
+        return Jsoup.parse("<h1 class='title'>Obra</h1><h2 class='subtitle'>Sub</h2><div class='ficha ficha-evento'>"
+                + "<dl class='price'><dt>Precio:</dt><dd>" + price + "</dd></dl>"
+                + "<dl class='enlace'><dd><a href='https://buy.example/1'>Venta</a></dd></dl>"
+                + "<dl class='inidate'><dt>Inicio:</dt><dd><time>7 de enero de 2027</time> | <time>20:30</time></dd></dl>"
+                + endRow + "</div><div class='contentblock-texto'><p>Texto.</p></div>", "https://l.example/");
+    }
+
+    @Test
+    void lealReadsPricesOnlyWhenThereIsOne() {
+        ImportedEvent one = TeatroLealSource.parseEvent(leal("12,50 €", ""), "u", "sgevento Musica", TODAY).orElseThrow();
+        assertThat(one.precio()).isEqualByComparingTo("12.5");
+        assertThat(one.fecha()).isEqualTo("2027-01-07");
+        assertThat(one.hora()).isEqualTo(LocalTime.of(20, 30));
+        assertThat(one.fechaFin()).isNull();
+        assertThat(one.categoria()).isEqualTo("Música");
+        assertThat(one.descripcion()).isEqualTo("Texto.");
+
+        ImportedEvent several = TeatroLealSource.parseEvent(leal("30 € y 22 €",
+                "<dl><dt>Finalización:</dt><dd><time>9 de enero de 2027</time></dd></dl>"), "u", "Danza", TODAY).orElseThrow();
+        assertThat(several.precio()).isNull();
+        assertThat(several.descripcion()).startsWith("Entradas: 30 € y 22 €.");
+        assertThat(several.fechaFin()).isEqualTo("2027-01-09");
+        assertThat(several.categoria()).isEqualTo("Teatro");
+    }
+
+    private static String item(int id, String area, String title, String start) {
+        return "<item><guid>g" + id + "</guid><link>https://a.example/" + id + "</link><category>" + area
+                + "</category><title>" + title + "</title><description>&lt;p&gt;Texto.&lt;/p&gt;</description>"
+                + "<a10:link title='tickets' href='https://www.tomaticket.es/x'/><xCal:dtstart><xCal:date-time>" + start
+                + "</xCal:date-time></xCal:dtstart><xCal:location>Auditorio</xCal:location></item>";
+    }
+
+    @Test
+    void aronaKeepsLocalTimesAndJoinsSessions() {
+        EventSource.Result result = AronaSource.parse(Jsoup.parse("<rss xmlns:xCal='x' xmlns:a10='y'><channel><title>Agenda</title>"
+                + item(1, "Cultura", "Entradas Agotadas - Humor", "2027-05-22T20:30:00Z")
+                + item(2, "Cultura", "Entradas Agotadas - Humor", "2027-05-22T18:00:00Z")
+                + item(3, "Economía y Hacienda", "Pago de tasas", "2027-01-02T10:00:00Z")
+                + item(4, "Deportes", "Carrera", "2026-12-01T10:00:00Z")
+                + "</channel></rss>", "", org.jsoup.parser.Parser.xmlParser()), TODAY);
+
+        assertThat(result.listedIds()).containsExactly("g1", "g2", "g3", "g4");
+        assertThat(result.events()).singleElement().satisfies(e -> {
+            assertThat(e.titulo()).isEqualTo("Humor");
+            assertThat(e.agotado()).isTrue();
+            assertThat(e.hora()).isEqualTo(LocalTime.of(18, 0));
+            assertThat(e.descripcion()).endsWith("Pases: 18:00 y 20:30.");
+            assertThat(e.enlaceCompra()).isEqualTo("https://www.tomaticket.es/x");
+            assertThat(e.ubicacion()).isEqualTo("Auditorio, Arona");
+        });
+    }
+
+    @Test
+    void carnavalReadsTheDataInsideThePage() throws Exception {
+        ImportedEvent gala = CarnavalSource.parseEvent(CarnavalSource.eventData(Jsoup.parse(
+                "<script type='application/ld+json'>{\"@graph\":[]}</script><script type='application/ld+json'>"
+                        + "{\"@type\":\"Event\",\"name\":\"Gala\",\"startDate\":\"2027-2-17T21:30+0:00\",\"description\":\"\\\"Gala\\\"\","
+                        + "\"location\":[{\"name\":\"Recinto Ferial de Tenerife\"}]}</script>")), "u", TODAY).orElseThrow();
+        assertThat(gala.fecha()).isEqualTo("2027-02-17");
+        assertThat(gala.hora()).isEqualTo(LocalTime.of(21, 30));
+        assertThat(gala.descripcion()).isEqualTo("Programa oficial del Carnaval de Santa Cruz de Tenerife.");
+        assertThat(gala.latitud()).isNotNull();
+
+        ImportedEvent night = CarnavalSource.parseEvent(new ObjectMapper().readTree(
+                "{\"name\":\"Noche\",\"startDate\":\"2027-2-20\"}"), "u", TODAY).orElseThrow();
+        assertThat(night.hora()).isNull();
+        assertThat(night.ubicacion()).isEqualTo("Santa Cruz de Tenerife (consultar lugar)");
+
+        assertThat(CarnavalSource.parseList(new ObjectMapper().readTree("""
+                [{"link":"new","modified":"2026-06-23T12:00:00"},{"link":"old","modified":"2025-02-26T10:00:00"}]"""),
+                TODAY)).containsExactly("new");
+    }
+
+    @Test
+    void orotavaFindsPlaceAndTimeInTheText() {
+        ImportedEvent e = OrotavaSource.parseEvent(Jsoup.parse("<h2 class='node-title'>«Noche de Reyes»</h2>"
+                + "<div class='event-details'><div class='date'><span class='label'>Cuándo:</span><span>Mar, 5 Enero 2027</span></div></div>"
+                + "<div class='body'><p>La Biblioteca Pública Municipal acogerá, a las 12:00 horas, una sesión de narración oral.</p></div>"),
+                "u", TODAY).orElseThrow();
+        assertThat(e.titulo()).isEqualTo("Noche de Reyes");
+        assertThat(e.fecha()).isEqualTo("2027-01-05");
+        assertThat(e.hora()).isEqualTo(LocalTime.NOON);
+        assertThat(e.ubicacion()).isEqualTo("Biblioteca Pública Municipal, La Orotava");
+        assertThat(e.categoria()).isEqualTo("Teatro");
+    }
 }

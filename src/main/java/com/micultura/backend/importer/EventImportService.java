@@ -51,6 +51,9 @@ public class EventImportService {
             }
             Evento e = known.get(in.sourceId());
             if (e == null) {
+                // The same show can be listed by its venue and by its organiser.
+                if (eventoRepository.existsByFuenteNotAndFechaAndTituloIgnoreCaseAndActivoTrue(
+                        source, in.fecha(), in.titulo())) continue;
                 e = Evento.builder().fuente(source).fuenteId(in.sourceId()).build();
                 added++;
             } else if (Boolean.TRUE.equals(e.getImportRetirado())) {

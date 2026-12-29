@@ -11,9 +11,9 @@ import java.util.regex.Pattern;
 /** Helpers for the date and text formats used by the venues' sites. */
 final class SpanishText {
 
-    /** "01 feb 27", "18 sept 2027" */
-    private static final Pattern DATE =
-            Pattern.compile("(\\d{1,2})\\s+(\\p{L}{3,10})\\.?\\s+(\\d{4}|\\d{2})(?!\\d)");
+    /** "01 feb 27", "18 sept 2027", "7 de enero de 2027" */
+    private static final Pattern DATE = Pattern.compile(
+            "(\\d{1,2})\\s+(?:de\\s+)?(\\p{L}{3,10})\\.?\\s+(?:de\\s+)?(\\d{4}|\\d{2})(?!\\d)");
     private static final List<String> MONTHS = List.of(
             "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic");
     private static final int EXCERPT_LENGTH = 280;
@@ -42,5 +42,15 @@ final class SpanishText {
         if (clean.length() <= EXCERPT_LENGTH) return clean;
         int cut = clean.lastIndexOf(' ', EXCERPT_LENGTH);
         return clean.substring(0, cut > 0 ? cut : EXCERPT_LENGTH).replaceAll("[\\s,;:.]+$", "") + "…";
+    }
+
+    /** Category for sources that do not publish a usable one, from words in the title. */
+    static String categoria(String title, String fallback) {
+        String t = title.toLowerCase(Locale.ROOT);
+        if (t.matches(".*\\b(film|cine|cortometrajes?|pel[ií]culas?)\\b.*")) return "Cine";
+        if (t.matches(".*(concierto|m[uú]sic|rondalla|orquesta|\\bcoral\\b).*")) return "Música";
+        if (t.matches(".*(carnaval|fantas[ií]a|festival|\\bfest\\b|fiesta|campanadas).*")) return "Festival";
+        if (t.matches(".*(exposici[oó]n|fotograf[ií]a|taller).*")) return "Arte";
+        return fallback;
     }
 }

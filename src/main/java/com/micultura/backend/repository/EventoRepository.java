@@ -14,6 +14,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -39,6 +40,9 @@ public interface EventoRepository
     Optional<Evento> findById(Long id);
 
     List<Evento> findByFuente(String fuente);
+
+    boolean existsByFuenteNotAndFechaAndTituloIgnoreCaseAndActivoTrue(
+            String fuente, LocalDate fecha, String titulo);
 
     @Query("select max(e.importadoEn) from Evento e where e.fuente = :fuente")
     Optional<Instant> findLastImport(String fuente);
